@@ -49,6 +49,10 @@
   .muted { color: var(--muted); font-size: 13px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .print-only { display: none; }
+  #papersCard input { min-width: 0; width: 100%; max-width: 170px; }
+  #papersCard td { vertical-align: middle; }
+  .alert { border: 1px solid var(--accent); border-inline-start-width: 5px; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .alert.soon { border-color: var(--warn); }
   #mechCard td:first-child { white-space: nowrap; width: 1%; padding-inline-end: 16px; }
   #mechCard ul { margin: 4px 0 10px; }
   .sheet-meta { display: flex; gap: 24px; flex-wrap: wrap; margin: 10px 0; }
@@ -92,7 +96,24 @@
     <p class="muted" style="margin:10px 0 0" data-i18n="savedLocal"></p>
   </section>
 
+  <div id="alerts" class="noprint"></div>
+
   <section class="card next" id="nextCard"></section>
+
+  <section class="card" id="papersCard">
+    <h2 data-i18n="hPapers"></h2>
+    <p class="muted" style="margin:0 0 10px" data-i18n="papersHint"></p>
+    <table>
+      <thead><tr><th data-i18n="thDoc"></th><th data-i18n="thExpires"></th><th data-i18n="thStatus"></th></tr></thead>
+      <tbody>
+        <tr><td data-i18n="doc_carLic"></td><td><input type="date" data-doc="carLic"></td><td data-doc-status="carLic"></td></tr>
+        <tr><td data-i18n="doc_insurance"></td><td><input type="date" data-doc="insurance"></td><td data-doc-status="insurance"></td></tr>
+        <tr><td data-i18n="doc_driveLic"></td><td><input type="date" data-doc="driveLic"></td><td data-doc-status="driveLic"></td></tr>
+      </tbody>
+    </table>
+    <div class="actions"><button id="papersIcs" data-i18n="papersCal"></button></div>
+    <p class="muted" id="papersMsg" style="margin:8px 0 0"></p>
+  </section>
 
   <section class="card" id="limitsCard"></section>
 
@@ -237,6 +258,21 @@ const I18N = {
     icsLimit: name => `${name} due (3-year limit)`,
     icsLimitDesc: (name, rule) => `${name} must be replaced ${rule}, whichever comes first. Ask for it at the next service.`,
     icsLimitAlarm: name => `${name} due in 1 month`,
+    hPapers: "Document expiry dates",
+    papersHint: "Type the expiry date printed on each one. You get a warning 1 month before. When you renew, just type the new date. Saved automatically.",
+    thDoc: "Document", thExpires: "Expires on", thStatus: "Status",
+    doc_carLic: "Car license", doc_insurance: "Car insurance", doc_driveLic: "Driving license",
+    docNoDate: "add the expiry date",
+    docExpired: n => `expired ${n} days ago`,
+    docToday: "last day is today",
+    docDays: n => `${n} days left`,
+    docAlert: (name, expired, date) => `${name}: ${expired ? "expired on" : "expires on"} ${date}`,
+    papersCal: "Add document dates to calendar",
+    papersNoDates: "Add at least one expiry date first.",
+    icsDoc: name => `${name} expires`,
+    icsDocDesc: name => `${name}: today is the expiry date. Renew it.`,
+    icsDocAlarm: (name, when) => `${name} expires in ${when}. Renew it.`,
+    month1: "1 month", week1: "1 week",
   },
 
   ar: {
@@ -331,6 +367,21 @@ const I18N = {
     icsLimit: name => `ميعاد ${name} (حد الـ 3 سنين)`,
     icsLimitDesc: (name, rule) => `${name} لازم يتغير ${rule}، اللي يجي الأول. اطلبه في أقرب صيانة.`,
     icsLimitAlarm: name => `ميعاد ${name} كمان شهر`,
+    hPapers: "مواعيد الأوراق",
+    papersHint: "اكتب تاريخ الانتهاء المكتوب على كل ورقة. هيظهرلك تنبيه قبلها بشهر. ولما تجدد، اكتب التاريخ الجديد وخلاص. بيتحفظ لوحده.",
+    thDoc: "الورقة", thExpires: "تاريخ الانتهاء", thStatus: "الحالة",
+    doc_carLic: "رخصة العربية", doc_insurance: "تأمين العربية", doc_driveLic: "رخصة القيادة",
+    docNoDate: "اكتب تاريخ الانتهاء",
+    docExpired: n => `عدّى من ${n} يوم`,
+    docToday: "النهارده آخر يوم",
+    docDays: n => `فاضل ${n} يوم`,
+    docAlert: (name, expired, date) => `${name}: ${expired ? "تاريخ الانتهاء عدّى" : "تاريخ الانتهاء قرّب"} (${date})`,
+    papersCal: "ضيف مواعيد الأوراق للتقويم",
+    papersNoDates: "اكتب تاريخ انتهاء واحد على الأقل الأول.",
+    icsDoc: name => `انتهاء ${name}`,
+    icsDocDesc: name => `${name}: النهارده تاريخ الانتهاء. روح جدّد.`,
+    icsDocAlarm: (name, when) => `${name}: فاضل ${when} على تاريخ الانتهاء. روح جدّد.`,
+    month1: "شهر", week1: "أسبوع",
   },
 };
 
@@ -403,7 +454,7 @@ const store = {
   set(v) { localStorage.setItem("carMaint", JSON.stringify(v)); }
 };
 // baseKm = services up to this point were already done before using the tracker.
-let state = Object.assign({ km: 50000, lastDate: "", done: [], baseKm: 40000, transDate: "", specs: {} }, store.get());
+let state = Object.assign({ km: 50000, lastDate: "", done: [], baseKm: 40000, transDate: "", specs: {}, papers: {} }, store.get());
 
 // Parts that also have a time limit (months), in addition to the km schedule.
 const DATE_LIMITS = [
@@ -496,6 +547,7 @@ function render() {
     <p class="muted">${t("limitsNote")}</p>`;
 
   renderMech(nk, s);
+  renderPapers();
   document.querySelectorAll("[data-spec]").forEach(inp => { inp.value = (state.specs || {})[inp.dataset.spec] || ""; });
 
   document.getElementById("markDone").onclick = () => {
@@ -595,20 +647,70 @@ function icsFold(line) {
   return out + cur;
 }
 
-function downloadIcs(nk, s) {
-  // Local date as YYYYMMDD (avoid UTC shifting the day).
-  const d = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
+// Local date as YYYYMMDD (avoid UTC shifting the day).
+const icsDay = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
+// One all-day event; alarms = [[trigger, text], ...]
+function icsEvent(uid, start, summary, desc, alarms) {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
-  const event = (uid, start, summary, desc, alarm, alarmText) => {
-    const end = new Date(start); end.setDate(end.getDate() + 1);
-    return [
-      "BEGIN:VEVENT", `UID:${uid}-${Date.now()}@car-tracker`, `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${d(start)}`, `DTEND;VALUE=DATE:${d(end)}`,
-      `SUMMARY:${icsEscape(summary)}`, `DESCRIPTION:${icsEscape(desc)}`,
-      "BEGIN:VALARM", `TRIGGER:${alarm}`, "ACTION:DISPLAY", `DESCRIPTION:${icsEscape(alarmText)}`, "END:VALARM",
-      "END:VEVENT"
-    ];
-  };
+  const end = new Date(start); end.setDate(end.getDate() + 1);
+  return [
+    "BEGIN:VEVENT", `UID:${uid}-${Date.now()}@car-tracker`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${icsDay(start)}`, `DTEND;VALUE=DATE:${icsDay(end)}`,
+    `SUMMARY:${icsEscape(summary)}`, `DESCRIPTION:${icsEscape(desc)}`,
+    ...alarms.flatMap(([trig, text]) =>
+      ["BEGIN:VALARM", `TRIGGER:${trig}`, "ACTION:DISPLAY", `DESCRIPTION:${icsEscape(text)}`, "END:VALARM"]),
+    "END:VEVENT"
+  ];
+}
+function saveIcs(events, filename) {
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Car Maintenance Tracker//EN", ...events, "END:VCALENDAR"]
+    .map(icsFold).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = filename;
+  a.click();
+}
+
+// ---------------------------------------------------------------- document expiry dates
+const DOCS = ["carLic", "insurance", "driveLic"];
+const DOC_WARN_DAYS = 30;
+function docInfo(iso) {
+  const due = new Date(iso + "T00:00:00");
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((due - today) / 86400000);
+  return { due, days, cls: days < 0 ? "overdue" : days <= DOC_WARN_DAYS ? "soon" : "ok" };
+}
+function renderPapers() {
+  const papers = state.papers || {};
+  const alerts = [];
+  for (const k of DOCS) {
+    const inp = document.querySelector(`[data-doc="${k}"]`);
+    if (document.activeElement !== inp) inp.value = papers[k] || "";
+    const cell = document.querySelector(`[data-doc-status="${k}"]`);
+    if (!papers[k]) { cell.innerHTML = `<span class="muted">${t("docNoDate")}</span>`; continue; }
+    const i = docInfo(papers[k]);
+    const txt = i.days < 0 ? t("docExpired", fmt(-i.days)) : i.days === 0 ? t("docToday") : t("docDays", fmt(i.days));
+    cell.innerHTML = `<span class="status ${i.cls}">${txt}</span>`;
+    if (i.cls !== "ok") alerts.push(`<div class="alert ${i.cls}"><span class="status ${i.cls}">⚠ ${t("docAlert", t("doc_" + k), i.days < 0, fmtDate(i.due))}</span></div>`);
+  }
+  document.getElementById("alerts").innerHTML = alerts.join("");
+}
+function downloadPapersIcs() {
+  const papers = state.papers || {};
+  const keys = DOCS.filter(k => papers[k]);
+  const msg = document.getElementById("papersMsg");
+  if (!keys.length) { msg.textContent = t("papersNoDates"); return; }
+  msg.textContent = "";
+  const events = keys.flatMap(k => {
+    const name = t("doc_" + k);
+    return icsEvent(`doc-${k}`, new Date(papers[k] + "T00:00:00"), t("icsDoc", name), t("icsDocDesc", name),
+      [["-P30D", t("icsDocAlarm", name, t("month1"))], ["-P7D", t("icsDocAlarm", name, t("week1"))]]);
+  });
+  saveIcs(events, "car-documents.ics");
+}
+
+function downloadIcs(nk, s) {
+  const event = (uid, start, summary, desc, alarm, alarmText) => icsEvent(uid, start, summary, desc, [[alarm, alarmText]]);
   const sep = lang === "ar" ? "، " : ", ";
   const oilDue = addMonths(state.lastDate || todayIso(), 6);
   const events = [
@@ -621,12 +723,7 @@ function downloadIcs(nk, s) {
     events.push(...event(`car-${L.key}`, due, t("icsLimit", label(L.key)),
       t("icsLimitDesc", label(L.key), t(L.rule)), "-P30D", t("icsLimitAlarm", label(L.key))));
   }
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Car Maintenance Tracker//EN", ...events, "END:VCALENDAR"]
-    .map(icsFold).join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-  a.download = `car-service-${nk}km.ics`;
-  a.click();
+  saveIcs(events, `car-service-${nk}km.ics`);
 }
 
 // ---------------------------------------------------------------- events
@@ -644,6 +741,16 @@ document.querySelectorAll("[data-spec]").forEach(inp => {
   // Refresh the list when the user leaves the box (not while typing, so focus is never lost).
   inp.addEventListener("change", () => renderMech(nextServiceKm(), service(nextServiceKm())));
 });
+document.querySelectorAll("[data-doc]").forEach(inp => {
+  // Save on every change (date pickers fire "change" when a date is picked or cleared).
+  const save = () => {
+    state.papers = Object.assign({}, state.papers, { [inp.dataset.doc]: inp.value });
+    store.set(state); renderPapers();
+  };
+  inp.addEventListener("change", save);
+  inp.addEventListener("blur", save);
+});
+document.getElementById("papersIcs").onclick = downloadPapersIcs;
 document.getElementById("lang").onclick = () => {
   lang = lang === "ar" ? "en" : "ar";
   localStorage.setItem("carLang", lang);
