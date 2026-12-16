@@ -109,6 +109,9 @@
         <tr><td data-i18n="doc_carLic"></td><td><input type="date" data-doc="carLic"></td><td data-doc-status="carLic"></td></tr>
         <tr><td data-i18n="doc_insurance"></td><td><input type="date" data-doc="insurance"></td><td data-doc-status="insurance"></td></tr>
         <tr><td data-i18n="doc_driveLic"></td><td><input type="date" data-doc="driveLic"></td><td data-doc-status="driveLic"></td></tr>
+        <tr><td data-i18n="doc_nationalId"></td><td><input type="date" data-doc="nationalId"></td><td data-doc-status="nationalId"></td></tr>
+        <tr><td data-i18n="doc_passport"></td><td><input type="date" data-doc="passport"></td><td data-doc-status="passport"></td></tr>
+        <tr><td data-i18n="doc_medInsurance"></td><td><input type="date" data-doc="medInsurance"></td><td data-doc-status="medInsurance"></td></tr>
       </tbody>
     </table>
     <div class="actions"><button id="papersIcs" data-i18n="papersCal"></button></div>
@@ -261,7 +264,8 @@ const I18N = {
     hPapers: "Document expiry dates",
     papersHint: "Type the expiry date printed on each one. You get a warning 1 month before. When you renew, just type the new date. Saved automatically.",
     thDoc: "Document", thExpires: "Expires on", thStatus: "Status",
-    doc_carLic: "Car license", doc_insurance: "Car insurance", doc_driveLic: "Driving license",
+    doc_carLic: "Car license", doc_insurance: "Car insurance", doc_driveLic: "Driving license (private)",
+    doc_nationalId: "National ID", doc_passport: "Passport", doc_medInsurance: "Medical insurance",
     docNoDate: "add the expiry date",
     docExpired: n => `expired ${n} days ago`,
     docToday: "last day is today",
@@ -370,7 +374,8 @@ const I18N = {
     hPapers: "مواعيد الأوراق",
     papersHint: "اكتب تاريخ الانتهاء المكتوب على كل ورقة. هيظهرلك تنبيه قبلها بشهر. ولما تجدد، اكتب التاريخ الجديد وخلاص. بيتحفظ لوحده.",
     thDoc: "الورقة", thExpires: "تاريخ الانتهاء", thStatus: "الحالة",
-    doc_carLic: "رخصة العربية", doc_insurance: "تأمين العربية", doc_driveLic: "رخصة القيادة",
+    doc_carLic: "رخصة العربية", doc_insurance: "تأمين العربية", doc_driveLic: "رخصة القيادة (خاصة)",
+    doc_nationalId: "البطاقة الشخصية", doc_passport: "الباسبور", doc_medInsurance: "التأمين الطبي",
     docNoDate: "اكتب تاريخ الانتهاء",
     docExpired: n => `عدّى من ${n} يوم`,
     docToday: "النهارده آخر يوم",
@@ -672,7 +677,7 @@ function saveIcs(events, filename) {
 }
 
 // ---------------------------------------------------------------- document expiry dates
-const DOCS = ["carLic", "insurance", "driveLic"];
+const DOCS = ["carLic", "insurance", "driveLic", "nationalId", "passport", "medInsurance"];
 const DOC_WARN_DAYS = 30;
 function docInfo(iso) {
   const due = new Date(iso + "T00:00:00");
