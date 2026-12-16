@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Maintenance Tracker</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #1b1f24; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #c62828; --ok: #2e7d32; --warn: #b26a00; --chip: #f1f3f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1a1e24; --ink: #e8eaed; --muted: #9aa3ad; --line: #2b313a; --chip: #232932; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); min-width: 160px; }
+  button { font: inherit; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:hover { filter: brightness(0.96); }
+  #lang { white-space: nowrap; font-weight: 600; }
+  .next { border-inline-start: 5px solid var(--accent); }
+  .big { font-size: 28px; font-weight: 700; }
+  .status { font-weight: 600; }
+  .status.overdue { color: var(--accent); }
+  .status.soon { color: var(--warn); }
+  .status.ok { color: var(--ok); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  .chip.major { background: #fde8e8; color: #8a1c1c; }
+  @media (prefers-color-scheme: dark) { .chip.major { background: #3a1f22; color: #f3b4b4; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: start; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  html[dir="rtl"] th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+  tr.done td { color: var(--muted); }
+  tr.done td:first-child::after { content: " ✓"; color: var(--ok); }
+  tr.current { background: rgba(198, 40, 40, .07); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  ul { margin: 6px 0; padding-inline-start: 20px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .print-only { display: none; }
+  #mechCard td:first-child { white-space: nowrap; width: 1%; padding-inline-end: 16px; }
+  #mechCard ul { margin: 4px 0 10px; }
+  .sheet-meta { display: flex; gap: 24px; flex-wrap: wrap; margin: 10px 0; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 14px; }
+    header, section:not(#mechCard), .noprint, .screen-only { display: none !important; }
+    .print-only { display: inline; }
+    #mechCard { display: block !important; border: 0; background: #fff; padding: 0; }
+    #mechCard td, #mechCard th { border-bottom: 1px solid #999; padding: 10px 6px; }
+    .muted, .status { color: #000 !important; }
+    main { padding: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 data-i18n="title"></h1>
+      <p class="sub" data-i18n="sub"></p>
+    </div>
+    <button id="lang" type="button"></button>
+  </header>
+
+  <section class="card">
+    <h2 data-i18n="hCar"></h2>
+    <p class="muted" style="margin:0 0 10px" data-i18n="carInfo"></p>
+    <div class="row">
+      <label><span data-i18n="lblKm"></span>
+        <input id="km" type="number" step="100" min="0">
+      </label>
+      <label><span data-i18n="lblLast"></span>
+        <input id="lastDate" type="date">
+      </label>
+      <label><span data-i18n="lblTrans"></span>
+        <input id="transDate" type="date">
+      </label>
+      <button class="primary" id="save" data-i18n="save"></button>
+    </div>
+    <p class="muted" style="margin:10px 0 0" data-i18n="hint"></p>
+    <p class="muted" style="margin:10px 0 0" data-i18n="savedLocal"></p>
+  </section>
+
+  <section class="card next" id="nextCard"></section>
+
+  <section class="card" id="limitsCard"></section>
+
+  <section class="card" id="mechCard"></section>
+
+  <section class="card" id="specsCard">
+    <h2 data-i18n="hSpecs"></h2>
+    <p class="muted" style="margin:0 0 10px" data-i18n="specsHint"></p>
+    <div class="row">
+      <label><span data-i18n="sp_engineOil"></span><input data-spec="engineOil" type="text"></label>
+      <label><span data-i18n="sp_engineOilQty"></span><input data-spec="engineOilQty" type="text"></label>
+      <label><span data-i18n="sp_transOil"></span><input data-spec="transOil" type="text"></label>
+      <label><span data-i18n="sp_transOilQty"></span><input data-spec="transOilQty" type="text"></label>
+      <label><span data-i18n="sp_sparkPlugs"></span><input data-spec="sparkPlugs" type="text"></label>
+      <label><span data-i18n="sp_brakeFluid"></span><input data-spec="brakeFluid" type="text"></label>
+      <label><span data-i18n="sp_filterNotes"></span><input data-spec="filterNotes" type="text"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="hRules"></h2>
+    <ul>
+      <li data-i18n="r_oil"></li>
+      <li data-i18n="r_air"></li>
+      <li data-i18n="r_spark"></li>
+      <li data-i18n="r_trans"></li>
+      <li data-i18n="r_timing"></li>
+      <li data-i18n="r_fuel"></li>
+      <li data-i18n="r_visit"></li>
+    </ul>
+    <p class="muted" data-i18n="r_note1"></p>
+    <p class="muted" data-i18n="r_note2"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="hSchedule"></h2>
+    <table>
+      <thead><tr><th data-i18n="thKm"></th><th data-i18n="thWhat"></th><th data-i18n="thPrice"></th><th></th></tr></thead>
+      <tbody id="table"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="hHistory"></h2>
+    <div id="history" class="muted"></div>
+  </section>
+</main>
+
+<script>
+// ---------------------------------------------------------------- translations
+// ar = Egyptian colloquial Arabic (عامية مصرية). Numbers stay as 0-9, like the dealer app.
+const I18N = {
+  en: {
+    pageTitle: "Car Maintenance Tracker",
+    langBtn: "العربية",
+    title: "Car Maintenance Tracker",
+    sub: "Based on the dealer's Service Schedule (10,000–150,000 km). Past 150,000 km it uses the same rules to work out each service.",
+    hCar: "Your car now",
+    carInfo: "MG ZS 2025 · 1.5 petrol · 119 hp · 4-speed automatic · timing chain (inside the engine)",
+    lblKm: "Current odometer (km)",
+    lblLast: "Date of last service",
+    lblTrans: "Transmission oil last changed",
+    save: "Save",
+    hint: "Transmission oil: your 40,000 km service should have done it, so enter that date.",
+    savedLocal: "Saved on this device only (in this browser).",
+    hNext: "Next service",
+    km: "km",
+    egp: "EGP",
+    dueNow: "Due now",
+    overdueKm: n => `Overdue by ${n} km`,
+    soonKm: n => `Due soon: ${n} km left`,
+    leftKm: n => `${n} km left`,
+    orByDate: "Or by date:",
+    daysOverdue: n => `${n} days overdue`,
+    daysLeft: n => `${n} days left`,
+    oilRuleTag: "6-month oil rule",
+    addDate: "Add the date of your last service to also track the 6-month oil rule.",
+    alsoAsk: (name, passed, date) => `⚠ Also ask for: ${name} (3-year limit ${passed ? "passed on" : "on"} ${date}). After it is done, update its date above.`,
+    estPrice: "Estimated price:",
+    askCenter: "ask the service center",
+    projected: "projected",
+    markDone: n => `I did the ${n} km service today`,
+    addCal: "Add reminders to calendar",
+    hLimits: "3-year limits (go by whichever comes first: km or date)",
+    thPart: "Part",
+    thDueDate: "Due by date",
+    thDueKm: "Due by km",
+    nextByKm: (k, away) => `Next by km: <b>${k} km</b> (${away} km away)`,
+    enterDate: "Enter the last change date above to track the 3-year limit.",
+    dueToday: "due today",
+    limitsNote: "Red = date already passed. Orange = within 60 days. If the date comes before the km service, ask for it at the next visit.",
+    ruleTrans: "every 60,000 km or 3 years",
+    hRules: "Rules (from the schedule's notes and pattern)",
+    r_oil: "<b>Engine oil + oil filter:</b> every 10,000 km <b>or 6 months</b>, whichever comes first",
+    r_air: "<b>Air filter + AC filter:</b> every 20,000 km",
+    r_spark: "<b>Spark plugs:</b> every 30,000 km (dealer list: 30, 40, 60, 90, 120, 150)",
+    r_trans: "<b>Transmission oil:</b> every 60,000 km <b>or 3 years</b> (dealer list: 40, 60, 120)",
+    r_timing: "<b>Timing chain:</b> it's a chain inside the engine, not a belt, so the tracker has no 3-year replacement for it. The dealer list still shows a \"Timing Kit\" at 80,000 and 100,000 km; ask what those visits actually do.",
+    r_fuel: "<b>Fuel filter + brake oil:</b> only at 120,000 km on the dealer list (assumed to repeat every 120,000)",
+    r_visit: "<b>Every visit:</b> inspection of fluids, tires, lights, suspension, brakes, exhaust, fuel system, belts (alternator belt), filter cleaning",
+    r_note1: "<b>Not from the dealer, so confirm with them:</b> everything after 150,000 km is projected from the pattern. The dealer list has two exceptions the pattern does not explain (spark plugs + transmission oil at 40,000, and the timing kit already at 80,000), so a similar exception could appear later (for example a timing kit at 180,000). The dealer's last notes were cut off in the screenshots, so there may be more rules.",
+    r_note2: "The tracker assumes your 40,000 km service (including transmission oil and spark plugs) was already done.",
+    hSchedule: "Full schedule",
+    thKm: "KM",
+    thWhat: "What gets done",
+    thPrice: "Price (EGP)",
+    hHistory: "Service history",
+    noHistory: "No services logged yet.",
+    thService: "Service",
+    thDate: "Date",
+    thOdo: "Odometer",
+    undo: "Undo",
+    hSpecs: "Your car's specs (fill once from the owner's manual or the dealer)",
+    specsHint: "Saved on this device. They show up in the \"Tell the mechanic\" list below. Leave a box empty if you don't know it yet.",
+    sp_engineOil: "Engine oil (type / grade)",
+    sp_engineOilQty: "Engine oil quantity (with filter)",
+    sp_transOil: "Transmission oil (type / spec)",
+    sp_transOilQty: "Transmission oil quantity",
+    sp_sparkPlugs: "Spark plugs (type / part no.)",
+    sp_brakeFluid: "Brake oil (type)",
+    sp_filterNotes: "Filter part numbers (optional)",
+    hMech: "Tell the mechanic",
+    mechSub: n => `${n} km service`,
+    mechDate: "Date:",
+    mechOdo: "Odometer:",
+    mechDo: "Do exactly these items:",
+    thSpec: "Spec / quantity",
+    notFilled: "not filled yet (see the specs box below)",
+    blank: "______________________",
+    mechSm: "as per the dealer list",
+    mechTimingAsk: "The dealer list shows \"Timing Kit\" here, but this car has a timing chain. Ask exactly what is being done and the price before approving.",
+    mechLimit: (name, passed, date) => `${name}: 3-year limit ${passed ? "passed on" : "on"} ${date}. Ask to do it at this visit.`,
+    mechAlso: "Also inspect (every visit):",
+    inspectList: "fluids and lubricants, tires, lights, suspension, brakes, exhaust, fuel system, alternator belt (rubber), filters cleaning",
+    mechRule: "Do only what is listed above. For anything extra, tell me the price before you start.",
+    printBtn: "Print / save as PDF",
+    parts: { oil: "Engine Oil", filter: "Oil Filter", air: "Air Filter", ac: "AC Filter", spark: "Spark Plugs",
+             trans: "Transmission Oil", timing: "Timing Kit", fuel: "Fuel Filter", brake: "Brake Oil", sm: "Service Materials" },
+    icsOil: n => `Car service due (${n} km / 6 months)`,
+    icsOilDesc: (n, items) => `${n} km service: ${items}. Go at ${n} km or on this date, whichever comes first.`,
+    icsOilAlarm: "Car service in 1 week",
+    icsLimit: name => `${name} due (3-year limit)`,
+    icsLimitDesc: (name, rule) => `${name} must be replaced ${rule}, whichever comes first. Ask for it at the next service.`,
+    icsLimitAlarm: name => `${name} due in 1 month`,
+  },
+
+  ar: {
+    pageTitle: "متابع صيانة العربية",
+    langBtn: "English",
+    title: "متابع صيانة العربية",
+    sub: "مبني على جدول الصيانة بتاع التوكيل (من 10,000 لحد 150,000 كم). بعد 150,000 كم بيحسب كل صيانة بنفس النمط.",
+    hCar: "عربيتك دلوقتي",
+    carInfo: "MG ZS 2025 · بنزين 1.5 · 119 حصان · فتيس أوتوماتيك 4 سرعات · تايمنج جنزير (جوه الموتور)",
+    lblKm: "العداد دلوقتي (كم)",
+    lblLast: "تاريخ آخر صيانة",
+    lblTrans: "آخر تغيير لزيت الفتيس",
+    save: "احفظ",
+    hint: "زيت الفتيس: صيانة الـ 40,000 كم المفروض عملته، فاكتب تاريخها.",
+    savedLocal: "البيانات متخزنة على الجهاز ده بس (في المتصفح ده).",
+    hNext: "الصيانة الجاية",
+    km: "كم",
+    egp: "جنيه",
+    dueNow: "ميعادها دلوقتي",
+    overdueKm: n => `متأخرة ${n} كم`,
+    soonKm: n => `قربت: فاضل ${n} كم`,
+    leftKm: n => `فاضل ${n} كم`,
+    orByDate: "أو بالتاريخ:",
+    daysOverdue: n => `متأخرة ${n} يوم`,
+    daysLeft: n => `فاضل ${n} يوم`,
+    oilRuleTag: "قاعدة الزيت كل 6 شهور",
+    addDate: "اكتب تاريخ آخر صيانة عشان يتابع كمان قاعدة الـ 6 شهور للزيت.",
+    alsoAsk: (name, passed, date) => `⚠ اطلب كمان: ${name} (حد الـ 3 سنين ${passed ? "عدّى في" : "هيعدّي في"} ${date}). بعد ما تتعمل، حدّث تاريخها فوق.`,
+    estPrice: "السعر التقريبي:",
+    askCenter: "اسأل مركز الصيانة",
+    projected: "تقديري",
+    markDone: n => `عملت صيانة الـ ${n} كم النهاردة`,
+    addCal: "ضيف التنبيهات للتقويم",
+    hLimits: "حدود الـ 3 سنين (اللي يجي الأول: الكيلومترات ولا التاريخ)",
+    thPart: "القطعة",
+    thDueDate: "ميعادها بالتاريخ",
+    thDueKm: "ميعادها بالكيلومتر",
+    nextByKm: (k, away) => `الجاية بالكيلومتر: <b>${k} كم</b> (فاضل ${away} كم)`,
+    enterDate: "اكتب تاريخ آخر تغيير فوق عشان يتابع حد الـ 3 سنين.",
+    dueToday: "ميعادها النهاردة",
+    limitsNote: "الأحمر = التاريخ عدّى. البرتقالي = فاضل أقل من 60 يوم. لو التاريخ جه قبل صيانة الكيلومترات، اطلبها في أقرب زيارة.",
+    ruleTrans: "كل 60,000 كم أو 3 سنين",
+    hRules: "القواعد (من ملاحظات الجدول والنمط)",
+    r_oil: "<b>زيت المحرك + فلتر الزيت:</b> كل 10,000 كم <b>أو 6 شهور</b>، اللي يجي الأول",
+    r_air: "<b>فلتر الهواء + فلتر التكييف:</b> كل 20,000 كم",
+    r_spark: "<b>البوجيهات:</b> كل 30,000 كم (في جدول التوكيل: 30 و40 و60 و90 و120 و150)",
+    r_trans: "<b>زيت الفتيس:</b> كل 60,000 كم <b>أو 3 سنين</b> (في جدول التوكيل: 40 و60 و120)",
+    r_timing: "<b>جنزير التايمنج:</b> جنزير جوه الموتور مش سير، فمفيش تغيير كل 3 سنين هنا. جدول التوكيل لسه بيكتب \"طقم الكاتينة\" عند 80,000 و100,000 كم؛ اسأل هما بيعملوا إيه بالظبط في الزيارتين دول.",
+    r_fuel: "<b>فلتر البنزين + زيت الفرامل:</b> بيظهروا مرة واحدة بس عند 120,000 كم في جدول التوكيل (وأنا افترضت إنهم بيتكرروا كل 120,000)",
+    r_visit: "<b>في كل زيارة:</b> فحص السوائل والزيوت، الكاوتش، الأنوار، العفشة، الفرامل، الشكمان، نظام البنزين، السيور (سير الدينمو)، وتنضيف الفلاتر",
+    r_note1: "<b>دي مش من التوكيل، فاتأكد منهم:</b> أي حاجة بعد 150,000 كم تقديرية من النمط. في جدول التوكيل حالتين النمط مش بيفسرهم (بوجيهات + زيت فتيس عند 40,000، وطقم الكاتينة من 80,000)، فممكن تظهر حالة زيهم بعد كده (مثلاً طقم كاتينة عند 180,000). وكمان آخر الملاحظات كانت مقطوعة في الصور، فممكن يكون في قواعد زيادة.",
+    r_note2: "المتابع بيفترض إن صيانة الـ 40,000 كم (بما فيها زيت الفتيس والبوجيهات) اتعملت قبل كده.",
+    hSchedule: "الجدول الكامل",
+    thKm: "الكيلومتر",
+    thWhat: "المطلوب",
+    thPrice: "السعر (جنيه)",
+    hHistory: "سجل الصيانة",
+    noHistory: "لسه ما سجلتش أي صيانة.",
+    thService: "الصيانة",
+    thDate: "التاريخ",
+    thOdo: "العداد",
+    undo: "تراجع",
+    hSpecs: "مواصفات عربيتك (املاها مرة واحدة من كتيّب العربية أو من التوكيل)",
+    specsHint: "بتتخزن على الجهاز ده. وبتظهر في قايمة \"قول للميكانيكي\" اللي فوق. سيب الخانة فاضية لو لسه مش عارفها.",
+    sp_engineOil: "زيت المحرك (النوع / اللزوجة)",
+    sp_engineOilQty: "كمية زيت المحرك (مع الفلتر)",
+    sp_transOil: "زيت الفتيس (النوع / المواصفة)",
+    sp_transOilQty: "كمية زيت الفتيس",
+    sp_sparkPlugs: "البوجيهات (النوع / رقم القطعة)",
+    sp_brakeFluid: "زيت الفرامل (النوع)",
+    sp_filterNotes: "أرقام الفلاتر (اختياري)",
+    hMech: "قول للميكانيكي",
+    mechSub: n => `صيانة الـ ${n} كم`,
+    mechDate: "التاريخ:",
+    mechOdo: "العداد:",
+    mechDo: "اعمل البنود دي بس:",
+    thSpec: "المواصفة / الكمية",
+    notFilled: "لسه ما اتكتبتش (شوف خانة المواصفات تحت)",
+    blank: "______________________",
+    mechSm: "حسب جدول التوكيل",
+    mechTimingAsk: "جدول التوكيل كاتب \"طقم الكاتينة\" هنا، بس العربية دي جنزير تايمنج. اسأل بالظبط هتعملوا إيه وبكام قبل ما توافق.",
+    mechLimit: (name, passed, date) => `${name}: حد الـ 3 سنين ${passed ? "عدّى في" : "هيعدّي في"} ${date}. اطلب تعمله في الزيارة دي.`,
+    mechAlso: "افحص كمان (في كل زيارة):",
+    inspectList: "السوائل والزيوت، الكاوتش، الأنوار، العفشة، الفرامل، الشكمان، نظام البنزين، سير الدينمو (الكاوتش)، وتنضيف الفلاتر",
+    mechRule: "اعمل اللي مكتوب فوق بس. أي حاجة زيادة قولّي سعرها قبل ما تبدأ.",
+    printBtn: "اطبع / احفظ PDF",
+    parts: { oil: "زيت المحرك", filter: "فلتر الزيت", air: "فلتر الهواء", ac: "فلتر التكييف", spark: "البوجيهات",
+             trans: "زيت الفتيس", timing: "طقم الكاتينة", fuel: "فلتر البنزين", brake: "زيت الفرامل", sm: "مستلزمات الصيانة" },
+    icsOil: n => `ميعاد صيانة العربية (${n} كم / 6 شهور)`,
+    icsOilDesc: (n, items) => `صيانة الـ ${n} كم: ${items}. روح عند ${n} كم أو في التاريخ ده، اللي يجي الأول.`,
+    icsOilAlarm: "صيانة العربية كمان أسبوع",
+    icsLimit: name => `ميعاد ${name} (حد الـ 3 سنين)`,
+    icsLimitDesc: (name, rule) => `${name} لازم يتغير ${rule}، اللي يجي الأول. اطلبه في أقرب صيانة.`,
+    icsLimitAlarm: name => `ميعاد ${name} كمان شهر`,
+  },
+};
+
+let lang = localStorage.getItem("carLang") || ((navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en");
+if (!I18N[lang]) lang = "en";
+const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === "function" ? v(...a) : v; };
+const label = k => I18N[lang].parts[k];
+
+function applyLang() {
+  document.documentElement.lang = lang === "ar" ? "ar-EG" : "en";
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = t("pageTitle");
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.innerHTML = t(el.dataset.i18n); });
+  document.getElementById("lang").textContent = t("langBtn");
+}
+
+// ---------------------------------------------------------------- data
+const MAJOR = new Set(["spark", "trans", "timing", "fuel", "brake"]);
+
+// Exactly as shown in the dealer app screenshots.
+const OFFICIAL = {
+  10000:  { price: 5832,  items: ["oil","filter","sm"] },
+  20000:  { price: 9153,  items: ["oil","filter","air","ac","sm"] },
+  30000:  { price: 7335,  items: ["oil","filter","spark","sm"] },
+  40000:  { price: 10962, items: ["oil","filter","air","ac","spark","trans","sm"] },
+  50000:  { price: 5832,  items: ["oil","filter","sm"] },
+  60000:  { price: 14075, items: ["oil","filter","air","ac","spark","trans","sm"] },
+  70000:  { price: 5832,  items: ["oil","filter","sm"] },
+  80000:  { price: 11962, items: ["oil","filter","air","ac","timing","sm"] },
+  90000:  { price: 7335,  items: ["oil","filter","spark"] }, // dealer list shows no "Service Materials" here
+  100000: { price: 16101, items: ["oil","filter","air","ac","timing","sm"] },
+  110000: { price: 5832,  items: ["oil","filter","sm"] },
+  120000: { price: 15939, items: ["oil","filter","air","ac","fuel","brake","spark","trans","sm"] },
+  130000: { price: 5832,  items: ["oil","filter","sm"] },
+  140000: { price: 9153,  items: ["oil","filter","air","ac","sm"] },
+  150000: { price: 7335,  items: ["oil","filter","spark","sm"] },
+};
+
+function itemsByRule(km) {
+  const it = ["oil", "filter"];
+  if (km % 20000 === 0) it.push("air", "ac");
+  if (km % 30000 === 0) it.push("spark");
+  if (km % 60000 === 0) it.push("trans");
+  if (km % 100000 === 0) it.push("timing");
+  if (km % 120000 === 0) it.push("fuel", "brake");
+  it.push("sm");
+  return it;
+}
+
+// Price estimate for projected services: reuse the official price of a service with the same items.
+const sig = items => [...items].sort().join(",");
+const PRICE_BY_SIG = {};
+for (const k of Object.keys(OFFICIAL)) {
+  const s = sig(OFFICIAL[k].items);
+  if (!(s in PRICE_BY_SIG)) PRICE_BY_SIG[s] = OFFICIAL[k].price;
+}
+// Same items, different dealer prices (40k=10,962 vs 60k=14,075; 80k=11,962 vs 100k=16,101).
+// For projections use the higher one (60k / 100k) so the estimate is not too low.
+PRICE_BY_SIG[sig(["oil","filter","air","ac","spark","trans","sm"])] = 14075;
+PRICE_BY_SIG[sig(["oil","filter","air","ac","timing","sm"])] = 16101;
+
+function service(km) {
+  if (OFFICIAL[km]) return { km, ...OFFICIAL[km], official: true };
+  const items = itemsByRule(km);
+  return { km, items, price: PRICE_BY_SIG[sig(items)] ?? null, official: false };
+}
+
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("carMaint") || "{}"); } catch { return {}; } },
+  set(v) { localStorage.setItem("carMaint", JSON.stringify(v)); }
+};
+// baseKm = services up to this point were already done before using the tracker.
+let state = Object.assign({ km: 50000, lastDate: "", done: [], baseKm: 40000, transDate: "", specs: {} }, store.get());
+
+// Parts that also have a time limit (months), in addition to the km schedule.
+const DATE_LIMITS = [
+  { key: "trans",  field: "transDate",  months: 36, rule: "ruleTrans" },
+];
+const todayIso = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+function dueInfo(iso, months) {
+  const due = addMonths(iso, months);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((due - today) / 86400000);
+  const cls = days < 0 ? "overdue" : days <= 60 ? "soon" : "ok";
+  return { due, days, cls };
+}
+// Next service at or after fromKm that includes this part (by the km schedule).
+function nextKmWith(key, fromKm) {
+  for (let k = Math.ceil(fromKm / 10000) * 10000; k <= 1000000; k += 10000) if (service(k).items.includes(key)) return k;
+  return null;
+}
+
+const fmt = n => n.toLocaleString("en-US");
+const fmtDate = d => d.toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+function addMonths(iso, m) { const d = new Date(iso + "T00:00:00"); d.setMonth(d.getMonth() + m); return d; }
+
+function nextServiceKm() {
+  const lastDone = Math.max(state.baseKm || 0, ...state.done.map(d => d.km));
+  return lastDone + 10000;
+}
+
+// ---------------------------------------------------------------- render
+function render() {
+  document.getElementById("km").value = state.km;
+  document.getElementById("lastDate").value = state.lastDate;
+  document.getElementById("transDate").value = state.transDate;
+
+  const nk = nextServiceKm();
+  const s = service(nk);
+  const left = nk - state.km;
+  let status, cls;
+  if (left <= 0) { status = left === 0 ? t("dueNow") : t("overdueKm", fmt(-left)); cls = "overdue"; }
+  else if (left <= 1000) { status = t("soonKm", fmt(left)); cls = "soon"; }
+  else { status = t("leftKm", fmt(left)); cls = "ok"; }
+
+  let dateLine = "";
+  if (state.lastDate) {
+    const due = addMonths(state.lastDate, 6);
+    const days = Math.ceil((due - new Date()) / 86400000);
+    const dcls = days < 0 ? "overdue" : days <= 30 ? "soon" : "ok";
+    dateLine = `<div>${t("orByDate")} <span class="status ${dcls}">${fmtDate(due)}</span> <span class="muted">(${days < 0 ? t("daysOverdue", fmt(-days)) : t("daysLeft", fmt(days))}، ${t("oilRuleTag")})</span></div>`;
+    if (lang !== "ar") dateLine = dateLine.replace("،", ",");
+  } else {
+    dateLine = `<div class="muted">${t("addDate")}</div>`;
+  }
+
+  const warnings = DATE_LIMITS
+    .filter(L => state[L.field] && !s.items.includes(L.key) && dueInfo(state[L.field], L.months).cls !== "ok")
+    .map(L => { const i = dueInfo(state[L.field], L.months);
+      return `<div class="status ${i.cls}">${t("alsoAsk", label(L.key), i.days < 0, fmtDate(i.due))}</div>`; }).join("");
+
+  document.getElementById("nextCard").innerHTML = `
+    <h2>${t("hNext")}</h2>
+    <div class="big">${fmt(nk)} ${t("km")}</div>
+    <div class="status ${cls}">${status}</div>
+    ${dateLine}
+    <div class="chips">${s.items.map(i => `<span class="chip ${MAJOR.has(i) ? "major" : ""}">${label(i)}</span>`).join("")}</div>
+    ${warnings}
+    <div>${t("estPrice")} <b>${s.price ? fmt(s.price) + " " + t("egp") : t("askCenter")}</b>
+      ${s.official ? "" : `<span class="tag">${t("projected")}</span>`}</div>
+    <div class="actions">
+      <button class="primary" id="markDone">${t("markDone", fmt(nk))}</button>
+      <button id="ics">${t("addCal")}</button>
+    </div>`;
+
+  // 3-year limits: transmission oil and timing kit
+  const rowsHtml = DATE_LIMITS.map(L => {
+    const nextKm = nextKmWith(L.key, nk);
+    const kmText = nextKm ? t("nextByKm", fmt(nextKm), fmt(nextKm - state.km)) : "";
+    const head = `<td><b>${label(L.key)}</b><div class="muted">${t(L.rule)}</div></td>`;
+    if (!state[L.field]) {
+      return `<tr>${head}<td colspan="2" class="muted">${t("enterDate")}<br>${kmText}</td></tr>`;
+    }
+    const i = dueInfo(state[L.field], L.months);
+    const when = i.days < 0 ? t("daysOverdue", fmt(-i.days)) : i.days === 0 ? t("dueToday") : t("daysLeft", fmt(i.days));
+    return `<tr>${head}
+      <td><span class="status ${i.cls}">${fmtDate(i.due)}</span><div class="muted">${when}</div></td>
+      <td>${kmText}</td></tr>`;
+  }).join("");
+  document.getElementById("limitsCard").innerHTML = `
+    <h2>${t("hLimits")}</h2>
+    <table><thead><tr><th>${t("thPart")}</th><th>${t("thDueDate")}</th><th>${t("thDueKm")}</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+    <p class="muted">${t("limitsNote")}</p>`;
+
+  renderMech(nk, s);
+  document.querySelectorAll("[data-spec]").forEach(inp => { inp.value = (state.specs || {})[inp.dataset.spec] || ""; });
+
+  document.getElementById("markDone").onclick = () => {
+    const today = todayIso();
+    state.done.push({ km: nk, date: today, odo: state.km,
+      prev: { lastDate: state.lastDate, transDate: state.transDate } });
+    state.lastDate = today;
+    // A service that includes transmission oil restarts its 3-year clock.
+    if (s.items.includes("trans")) state.transDate = today;
+    if (state.km < nk) state.km = nk;
+    store.set(state); render();
+  };
+  document.getElementById("ics").onclick = () => downloadIcs(nk, s);
+
+  const done = new Set(state.done.map(d => d.km));
+  const maxKm = Math.max(300000, Math.ceil((nk + 50000) / 10000) * 10000);
+  let rows = "";
+  for (let k = 10000; k <= maxKm; k += 10000) {
+    const sv = service(k);
+    const trCls = done.has(k) || k <= (state.baseKm || 0) ? "done" : k === nk ? "current" : "";
+    rows += `<tr class="${trCls}"><td><b>${fmt(k)}</b></td>
+      <td>${sv.items.filter(i => i !== "sm").map(i => MAJOR.has(i) ? `<b>${label(i)}</b>` : label(i)).join(lang === "ar" ? "، " : ", ")}</td>
+      <td>${sv.price ? fmt(sv.price) : "—"}</td>
+      <td>${sv.official ? "" : `<span class="tag">${t("projected")}</span>`}</td></tr>`;
+  }
+  document.getElementById("table").innerHTML = rows;
+
+  document.getElementById("history").innerHTML = state.done.length
+    ? `<table><thead><tr><th>${t("thService")}</th><th>${t("thDate")}</th><th>${t("thOdo")}</th><th></th></tr></thead><tbody>${
+        state.done.map((d, i) => `<tr><td>${fmt(d.km)} ${t("km")}</td><td>${fmtDate(new Date(d.date + "T00:00:00"))}</td><td>${fmt(d.odo)} ${t("km")}</td>
+          <td><button data-undo="${i}">${t("undo")}</button></td></tr>`).join("")
+      }</tbody></table>`
+    : t("noHistory");
+  document.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => {
+    const [removed] = state.done.splice(+b.dataset.undo, 1);
+    // Undoing the latest entry restores the dates it changed.
+    if (removed && removed.prev && +b.dataset.undo === state.done.length) Object.assign(state, removed.prev);
+    store.set(state); render();
+  });
+}
+
+// ---------------------------------------------------------------- "tell the mechanic" list
+const esc = v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Which spec fields describe each part (values come only from what the user typed; nothing is guessed).
+const SPEC_FOR = {
+  oil:    ["engineOil", "engineOilQty"],
+  filter: ["filterNotes"],
+  spark:  ["sparkPlugs"],
+  trans:  ["transOil", "transOilQty"],
+  brake:  ["brakeFluid"],
+};
+function renderMech(nk, s) {
+  const specs = state.specs || {};
+  const rows = s.items.map(i => {
+    let cell = "";
+    if (i === "sm") cell = `<span class="muted">${t("mechSm")}</span>`;
+    else if (SPEC_FOR[i]) {
+      const vals = SPEC_FOR[i].map(k => (specs[k] || "").trim()).filter(Boolean);
+      cell = vals.length ? esc(vals.join(" — "))
+        : `<span class="muted screen-only">${t("notFilled")}</span><span class="print-only">${t("blank")}</span>`;
+    }
+    return `<tr><td>${MAJOR.has(i) ? `<b>${label(i)}</b>` : label(i)}</td><td>${cell}</td></tr>`;
+  }).join("");
+
+  const notes = [];
+  if (s.items.includes("timing")) notes.push(`<p class="status soon">${t("mechTimingAsk")}</p>`);
+  for (const L of DATE_LIMITS) {
+    if (!state[L.field] || s.items.includes(L.key)) continue;
+    const i = dueInfo(state[L.field], L.months);
+    if (i.cls !== "ok") notes.push(`<p class="status ${i.cls}">${t("mechLimit", label(L.key), i.days < 0, fmtDate(i.due))}</p>`);
+  }
+
+  document.getElementById("mechCard").innerHTML = `
+    <h2>${t("hMech")} — ${t("mechSub", fmt(nk))}</h2>
+    <div class="sheet-meta"><span>${t("mechDate")} ${t("blank")}</span><span>${t("mechOdo")} ${t("blank")}</span></div>
+    <p><b>${t("mechDo")}</b></p>
+    <table><tbody>${rows}</tbody></table>
+    ${notes.join("")}
+    <p><b>${t("mechAlso")}</b> ${t("inspectList")}</p>
+    <p>${t("mechRule")}</p>
+    <div class="actions noprint"><button class="primary" id="printBtn">${t("printBtn")}</button></div>`;
+  document.getElementById("printBtn").onclick = () => window.print();
+}
+
+// ---------------------------------------------------------------- calendar file
+const icsEscape = s => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+// RFC 5545: lines longer than 75 bytes must be folded (count bytes, not characters, because of Arabic).
+function icsFold(line) {
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  let out = "", cur = "", bytes = 0, limit = 75;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > limit) { out += cur + "\r\n "; cur = ""; bytes = 0; limit = 74; }
+    cur += ch; bytes += b;
+  }
+  return out + cur;
+}
+
+function downloadIcs(nk, s) {
+  // Local date as YYYYMMDD (avoid UTC shifting the day).
+  const d = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const event = (uid, start, summary, desc, alarm, alarmText) => {
+    const end = new Date(start); end.setDate(end.getDate() + 1);
+    return [
+      "BEGIN:VEVENT", `UID:${uid}-${Date.now()}@car-tracker`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${d(start)}`, `DTEND;VALUE=DATE:${d(end)}`,
+      `SUMMARY:${icsEscape(summary)}`, `DESCRIPTION:${icsEscape(desc)}`,
+      "BEGIN:VALARM", `TRIGGER:${alarm}`, "ACTION:DISPLAY", `DESCRIPTION:${icsEscape(alarmText)}`, "END:VALARM",
+      "END:VEVENT"
+    ];
+  };
+  const sep = lang === "ar" ? "، " : ", ";
+  const oilDue = addMonths(state.lastDate || todayIso(), 6);
+  const events = [
+    ...event(`car-${nk}`, oilDue, t("icsOil", fmt(nk)),
+      t("icsOilDesc", fmt(nk), s.items.map(label).join(sep)), "-P7D", t("icsOilAlarm"))
+  ];
+  for (const L of DATE_LIMITS) {
+    if (!state[L.field]) continue;
+    const due = addMonths(state[L.field], L.months);
+    events.push(...event(`car-${L.key}`, due, t("icsLimit", label(L.key)),
+      t("icsLimitDesc", label(L.key), t(L.rule)), "-P30D", t("icsLimitAlarm", label(L.key))));
+  }
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Car Maintenance Tracker//EN", ...events, "END:VCALENDAR"]
+    .map(icsFold).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = `car-service-${nk}km.ics`;
+  a.click();
+}
+
+// ---------------------------------------------------------------- events
+document.getElementById("save").onclick = () => {
+  state.km = Math.max(0, parseInt(document.getElementById("km").value || "0", 10));
+  state.lastDate = document.getElementById("lastDate").value;
+  state.transDate = document.getElementById("transDate").value;
+  store.set(state); render();
+};
+document.querySelectorAll("[data-spec]").forEach(inp => {
+  inp.addEventListener("input", () => {
+    state.specs = Object.assign({}, state.specs, { [inp.dataset.spec]: inp.value });
+    store.set(state);
+  });
+  // Refresh the list when the user leaves the box (not while typing, so focus is never lost).
+  inp.addEventListener("change", () => renderMech(nextServiceKm(), service(nextServiceKm())));
+});
+document.getElementById("lang").onclick = () => {
+  lang = lang === "ar" ? "en" : "ar";
+  localStorage.setItem("carLang", lang);
+  applyLang(); render();
+};
+
+applyLang();
+render();
+</script>
+</body>
+</html>
