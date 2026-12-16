@@ -49,10 +49,23 @@
   .muted { color: var(--muted); font-size: 13px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .print-only { display: none; }
-  #papersCard input { min-width: 0; width: 100%; max-width: 170px; }
-  #papersCard td { vertical-align: middle; }
-  .alert { border: 1px solid var(--accent); border-inline-start-width: 5px; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  [hidden] { display: none !important; }
+  select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); max-width: 100%; }
+  .alert { border: 1px solid var(--accent); border-inline-start-width: 5px; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; cursor: pointer; }
   .alert.soon { border-color: var(--warn); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+  .tabs button { white-space: nowrap; flex: 0 0 auto; border-radius: 999px; padding: 7px 14px; }
+  .tabs button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-inline-start: 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+  .item { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .item:last-child { border-bottom: 0; }
+  .item-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .item .row, .addform .row { margin-top: 8px; }
+  .item input[type="date"], .addform input[type="date"] { min-width: 0; max-width: 180px; }
+  input.narrow { min-width: 0; width: 90px; }
+  button.link { background: none; border: 0; color: var(--muted); padding: 2px 4px; text-decoration: underline; font-size: 13px; }
+  .tab-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tab-head span { display: flex; gap: 10px; }
   #mechCard td:first-child { white-space: nowrap; width: 1%; padding-inline-end: 16px; }
   #mechCard ul { margin: 4px 0 10px; }
   .sheet-meta { display: flex; gap: 24px; flex-wrap: wrap; margin: 10px 0; }
@@ -72,10 +85,15 @@
   <header>
     <div>
       <h1 data-i18n="title"></h1>
-      <p class="sub" data-i18n="sub"></p>
     </div>
     <button id="lang" type="button"></button>
   </header>
+
+  <div id="alerts" class="noprint"></div>
+  <nav id="tabs" class="tabs noprint"></nav>
+
+  <div id="carPane">
+  <p class="sub" data-i18n="sub"></p>
 
   <section class="card">
     <h2 data-i18n="hCar"></h2>
@@ -96,27 +114,9 @@
     <p class="muted" style="margin:10px 0 0" data-i18n="savedLocal"></p>
   </section>
 
-  <div id="alerts" class="noprint"></div>
-
   <section class="card next" id="nextCard"></section>
 
-  <section class="card" id="papersCard">
-    <h2 data-i18n="hPapers"></h2>
-    <p class="muted" style="margin:0 0 10px" data-i18n="papersHint"></p>
-    <table>
-      <thead><tr><th data-i18n="thDoc"></th><th data-i18n="thExpires"></th><th data-i18n="thStatus"></th></tr></thead>
-      <tbody>
-        <tr><td data-i18n="doc_carLic"></td><td><input type="date" data-doc="carLic"></td><td data-doc-status="carLic"></td></tr>
-        <tr><td data-i18n="doc_insurance"></td><td><input type="date" data-doc="insurance"></td><td data-doc-status="insurance"></td></tr>
-        <tr><td data-i18n="doc_driveLic"></td><td><input type="date" data-doc="driveLic"></td><td data-doc-status="driveLic"></td></tr>
-        <tr><td data-i18n="doc_nationalId"></td><td><input type="date" data-doc="nationalId"></td><td data-doc-status="nationalId"></td></tr>
-        <tr><td data-i18n="doc_passport"></td><td><input type="date" data-doc="passport"></td><td data-doc-status="passport"></td></tr>
-        <tr><td data-i18n="doc_medInsurance"></td><td><input type="date" data-doc="medInsurance"></td><td data-doc-status="medInsurance"></td></tr>
-      </tbody>
-    </table>
-    <div class="actions"><button id="papersIcs" data-i18n="papersCal"></button></div>
-    <p class="muted" id="papersMsg" style="margin:8px 0 0"></p>
-  </section>
+  <div id="carList"></div>
 
   <section class="card" id="limitsCard"></section>
 
@@ -163,6 +163,9 @@
     <h2 data-i18n="hHistory"></h2>
     <div id="history" class="muted"></div>
   </section>
+  </div><!-- /carPane -->
+
+  <div id="listPane"></div>
 </main>
 
 <script>
@@ -261,18 +264,40 @@ const I18N = {
     icsLimit: name => `${name} due (3-year limit)`,
     icsLimitDesc: (name, rule) => `${name} must be replaced ${rule}, whichever comes first. Ask for it at the next service.`,
     icsLimitAlarm: name => `${name} due in 1 month`,
-    hPapers: "Document expiry dates",
-    papersHint: "Type the expiry date printed on each one. You get a warning 1 month before. When you renew, just type the new date. Saved automatically.",
-    thDoc: "Document", thExpires: "Expires on", thStatus: "Status",
     doc_carLic: "Car license", doc_insurance: "Car insurance", doc_driveLic: "Driving license (private)",
     doc_nationalId: "National ID", doc_passport: "Passport", doc_medInsurance: "Medical insurance",
+    doc_extinguisher: "Fire extinguisher (car)", doc_dentist: "Dentist check-up", doc_eyeExam: "Eye exam",
+    doc_labTests: "Routine lab tests", doc_acService: "AC service", doc_heater: "Water heater service",
+    tab_car: "Car", tab_ids: "ID documents", tab_health: "Health", tab_home: "Home",
+    addTab: "+ New tab", hNewTab: "New tab", newTabHint: "Give it any name (for example: Kids, Work, Subscriptions). Then add items to it.",
+    lblTabName: "Tab name", createTab: "Create tab", tabNameRequired: "Type a name first.",
+    renameTab: "Rename", deleteTab: "Delete tab", renamePrompt: "New tab name:",
+    confirmDeleteTab: name => `Delete the "${name}" tab and everything in it?`,
+    carListTitle: "Car papers", tabEmpty: "Nothing here yet. Add something below.",
+    tabCal: "Add this tab's dates to calendar",
+    addHeading: "Add something", lblKind: "Type",
+    kind_expiry: "Paper with an expiry date", kind_repeat: "Repeating appointment (every few months)", kind_device: "Device warranty / insurance",
+    lblName: "Name", lblExpires: "Expires on", lblLastVisit: "Last time you went", lblEvery: "Every (months)",
+    lblDeviceType: "Device", lblDeviceOther: "Device name", lblDeviceLabel: "Brand / which one (optional)", lblCoverage: "Covered by",
+    cov_warranty: "Warranty", cov_insurance: "Insurance",
+    addItem: "Add", nameRequired: "Type a name first.", deleteItem: "Delete",
+    confirmDelete: name => `Delete "${name}"?`,
+    repeatNoDate: "add the last time you went (or press the button when you go)",
+    nextOn: "Next:", wentToday: "I went today", wentDone: "Recorded for today ✓", undoVisit: "Undo", prevVisits: "Visits:",
+    repeatAlert: (name, late, date) => `${name}: ${late ? "was due on" : "due on"} ${date}`,
+    icsRepeatDesc: (name, every) => `${name} (every ${every}). After you go, press "I went today" on the page.`,
+    icsRepeatAlarm: name => `${name} in 1 week`,
+    dev_fridge: "Fridge", dev_washer: "Washing machine", dev_ac: "Air conditioner", dev_tv: "TV", dev_heater: "Water heater",
+    dev_stove: "Cooker / oven", dev_microwave: "Microwave", dev_dishwasher: "Dishwasher", dev_airFryer: "Air fryer",
+    dev_vacuum: "Vacuum cleaner", dev_iron: "Iron", dev_fan: "Fan", dev_waterFilter: "Water filter", dev_laptop: "Laptop",
+    dev_pc: "Desktop PC", dev_phone: "Mobile phone", dev_tablet: "Tablet", dev_watch: "Smart watch", dev_console: "Game console",
+    dev_printer: "Printer", dev_router: "Router", dev_camera: "Camera", dev_other: "Other (type the name)",
     docNoDate: "add the expiry date",
     docExpired: n => `expired ${n} days ago`,
     docToday: "last day is today",
     docDays: n => `${n} days left`,
     docAlert: (name, expired, date) => `${name}: ${expired ? "expired on" : "expires on"} ${date}`,
-    papersCal: "Add document dates to calendar",
-    papersNoDates: "Add at least one expiry date first.",
+    papersNoDates: "Add at least one date first.",
     icsDoc: name => `${name} expires`,
     icsDocDesc: name => `${name}: today is the expiry date. Renew it.`,
     icsDocAlarm: (name, when) => `${name} expires in ${when}. Renew it.`,
@@ -371,18 +396,40 @@ const I18N = {
     icsLimit: name => `ميعاد ${name} (حد الـ 3 سنين)`,
     icsLimitDesc: (name, rule) => `${name} لازم يتغير ${rule}، اللي يجي الأول. اطلبه في أقرب صيانة.`,
     icsLimitAlarm: name => `ميعاد ${name} كمان شهر`,
-    hPapers: "مواعيد الأوراق",
-    papersHint: "اكتب تاريخ الانتهاء المكتوب على كل ورقة. هيظهرلك تنبيه قبلها بشهر. ولما تجدد، اكتب التاريخ الجديد وخلاص. بيتحفظ لوحده.",
-    thDoc: "الورقة", thExpires: "تاريخ الانتهاء", thStatus: "الحالة",
     doc_carLic: "رخصة العربية", doc_insurance: "تأمين العربية", doc_driveLic: "رخصة القيادة (خاصة)",
     doc_nationalId: "البطاقة الشخصية", doc_passport: "الباسبور", doc_medInsurance: "التأمين الطبي",
+    doc_extinguisher: "طفاية الحريق (العربية)", doc_dentist: "كشف الأسنان", doc_eyeExam: "كشف النظر",
+    doc_labTests: "تحاليل دورية", doc_acService: "صيانة التكييف", doc_heater: "صيانة السخان",
+    tab_car: "العربية", tab_ids: "تحقيق الشخصية", tab_health: "الصحة", tab_home: "البيت",
+    addTab: "+ تاب جديد", hNewTab: "تاب جديد", newTabHint: "سمّيه أي اسم (مثلًا: الأولاد، الشغل، الاشتراكات). وبعدين ضيف فيه الحاجات.",
+    lblTabName: "اسم التاب", createTab: "اعمل التاب", tabNameRequired: "اكتب اسم الأول.",
+    renameTab: "غيّر الاسم", deleteTab: "امسح التاب", renamePrompt: "اسم التاب الجديد:",
+    confirmDeleteTab: name => `تمسح تاب "${name}" وكل اللي فيه؟`,
+    carListTitle: "أوراق العربية", tabEmpty: "لسه مفيش حاجة هنا. ضيف من تحت.",
+    tabCal: "ضيف مواعيد التاب ده للتقويم",
+    addHeading: "ضيف حاجة", lblKind: "النوع",
+    kind_expiry: "ورقة ليها تاريخ انتهاء", kind_repeat: "ميعاد بيتكرر (كل كام شهر)", kind_device: "ضمان / تأمين جهاز",
+    lblName: "الاسم", lblExpires: "تاريخ الانتهاء", lblLastVisit: "آخر مرة رحت", lblEvery: "كل (شهور)",
+    lblDeviceType: "الجهاز", lblDeviceOther: "اسم الجهاز", lblDeviceLabel: "الماركة / أنهي واحد (اختياري)", lblCoverage: "عليه",
+    cov_warranty: "ضمان", cov_insurance: "تأمين",
+    addItem: "ضيف", nameRequired: "اكتب اسم الأول.", deleteItem: "امسح",
+    confirmDelete: name => `تمسح "${name}"؟`,
+    repeatNoDate: "اكتب آخر مرة رحت (أو دوس الزرار لما تروح)",
+    nextOn: "الجاي:", wentToday: "رحت النهارده", wentDone: "اتسجّل النهارده ✓", undoVisit: "تراجع", prevVisits: "المرات اللي رحت فيها:",
+    repeatAlert: (name, late, date) => `${name}: ${late ? "ميعاده كان" : "ميعاده"} ${date}`,
+    icsRepeatDesc: (name, every) => `${name} (كل ${every}). بعد ما تروح، دوس "رحت النهارده" في الصفحة.`,
+    icsRepeatAlarm: name => `${name} كمان أسبوع`,
+    dev_fridge: "تلاجة", dev_washer: "غسالة", dev_ac: "تكييف", dev_tv: "تلفزيون", dev_heater: "سخان",
+    dev_stove: "بوتاجاز / فرن", dev_microwave: "ميكرويف", dev_dishwasher: "غسالة أطباق", dev_airFryer: "إير فراير",
+    dev_vacuum: "مكنسة كهربا", dev_iron: "مكواة", dev_fan: "مروحة", dev_waterFilter: "فلتر مية", dev_laptop: "لابتوب",
+    dev_pc: "كمبيوتر", dev_phone: "موبايل", dev_tablet: "تابلت", dev_watch: "ساعة سمارت", dev_console: "بلايستيشن / جهاز ألعاب",
+    dev_printer: "طابعة", dev_router: "راوتر", dev_camera: "كاميرا", dev_other: "حاجة تانية (اكتب اسمها)",
     docNoDate: "اكتب تاريخ الانتهاء",
     docExpired: n => `عدّى من ${n} يوم`,
     docToday: "النهارده آخر يوم",
     docDays: n => `فاضل ${n} يوم`,
     docAlert: (name, expired, date) => `${name}: ${expired ? "تاريخ الانتهاء عدّى" : "تاريخ الانتهاء قرّب"} (${date})`,
-    papersCal: "ضيف مواعيد الأوراق للتقويم",
-    papersNoDates: "اكتب تاريخ انتهاء واحد على الأقل الأول.",
+    papersNoDates: "اكتب تاريخ واحد على الأقل الأول.",
     icsDoc: name => `انتهاء ${name}`,
     icsDocDesc: name => `${name}: النهارده تاريخ الانتهاء. روح جدّد.`,
     icsDocAlarm: (name, when) => `${name}: فاضل ${when} على تاريخ الانتهاء. روح جدّد.`,
@@ -552,7 +599,7 @@ function render() {
     <p class="muted">${t("limitsNote")}</p>`;
 
   renderMech(nk, s);
-  renderPapers();
+  renderLists();
   document.querySelectorAll("[data-spec]").forEach(inp => { inp.value = (state.specs || {})[inp.dataset.spec] || ""; });
 
   document.getElementById("markDone").onclick = () => {
@@ -676,43 +723,242 @@ function saveIcs(events, filename) {
   a.click();
 }
 
-// ---------------------------------------------------------------- document expiry dates
-const DOCS = ["carLic", "insurance", "driveLic", "nationalId", "passport", "medInsurance"];
-const DOC_WARN_DAYS = 30;
-function docInfo(iso) {
-  const due = new Date(iso + "T00:00:00");
+// ---------------------------------------------------------------- tabs and reminder lists
+// Every tab except "car" is a list of items. Item kinds:
+//   expiry: a date printed on a document/warranty (warn 30 days before)
+//   repeat: an appointment every N months; "I went today" restarts the clock (warn 14 days before)
+const BUILTIN_TABS = ["car", "ids", "health", "home"];
+const DEVICE_TYPES = ["fridge", "washer", "ac", "tv", "heater", "stove", "microwave", "dishwasher", "airFryer",
+  "vacuum", "iron", "fan", "waterFilter", "laptop", "pc", "phone", "tablet", "watch", "console", "printer", "router", "camera", "other"];
+const WARN_DAYS = { expiry: 30, repeat: 14 };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function defaultLists(oldPapers) {
+  const old = oldPapers || {};
+  const exp = (tab, key) => ({ id: key, tab, kind: "expiry", nameKey: "doc_" + key, date: old[key] || "" });
+  const rep = (tab, key, every) => ({ id: key, tab, kind: "repeat", nameKey: "doc_" + key, every, last: "", visits: [] });
+  return {
+    tabs: BUILTIN_TABS.map(id => ({ id, nameKey: "tab_" + id })),
+    items: [
+      exp("car", "carLic"), exp("car", "insurance"), exp("car", "extinguisher"),
+      exp("ids", "nationalId"), exp("ids", "passport"), exp("ids", "driveLic"),
+      exp("health", "medInsurance"), rep("health", "dentist", 6), rep("health", "eyeExam", 12), rep("health", "labTests", 12),
+      rep("home", "acService", 12), rep("home", "heater", 12),
+    ],
+  };
+}
+// First run of this version: build the tabs and carry over any dates typed in the old "Document expiry dates" card.
+if (!Array.isArray(state.tabs) || !Array.isArray(state.items)) { Object.assign(state, defaultLists(state.papers)); store.set(state); }
+
+let currentTab = localStorage.getItem("carTab") || "car";
+const tabById = id => state.tabs.find(x => x.id === id);
+const itemById = id => state.items.find(x => x.id === id);
+const tabName = tb => tb.name || t(tb.nameKey) || "?";
+function itemName(it) {
+  if (it.device) {
+    const dev = it.device === "other" ? (it.deviceOther || t("dev_other")) : t("dev_" + it.device);
+    return `${t("cov_" + (it.coverage || "warranty"))}: ${dev}${it.label ? " — " + it.label : ""}`;
+  }
+  return it.name || t(it.nameKey) || "?";
+}
+const monthsTxt = n => lang === "ar" ? `${n} ${n >= 3 && n <= 10 ? "شهور" : "شهر"}` : `${n} month${n == 1 ? "" : "s"}`;
+
+function dueOf(it) {
+  if (it.kind === "expiry") return it.date ? new Date(it.date + "T00:00:00") : null;
+  return it.last ? addMonths(it.last, Math.max(1, +it.every || 1)) : null;
+}
+function infoOf(it) {
+  const due = dueOf(it);
+  if (!due) return null;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Math.round((due - today) / 86400000);
-  return { due, days, cls: days < 0 ? "overdue" : days <= DOC_WARN_DAYS ? "soon" : "ok" };
+  return { due, days, cls: days < 0 ? "overdue" : days <= WARN_DAYS[it.kind] ? "soon" : "ok" };
 }
-function renderPapers() {
-  const papers = state.papers || {};
-  const alerts = [];
-  for (const k of DOCS) {
-    const inp = document.querySelector(`[data-doc="${k}"]`);
-    if (document.activeElement !== inp) inp.value = papers[k] || "";
-    const cell = document.querySelector(`[data-doc-status="${k}"]`);
-    if (!papers[k]) { cell.innerHTML = `<span class="muted">${t("docNoDate")}</span>`; continue; }
-    const i = docInfo(papers[k]);
-    const txt = i.days < 0 ? t("docExpired", fmt(-i.days)) : i.days === 0 ? t("docToday") : t("docDays", fmt(i.days));
-    cell.innerHTML = `<span class="status ${i.cls}">${txt}</span>`;
-    if (i.cls !== "ok") alerts.push(`<div class="alert ${i.cls}"><span class="status ${i.cls}">⚠ ${t("docAlert", t("doc_" + k), i.days < 0, fmtDate(i.due))}</span></div>`);
+function statusHtml(it) {
+  const i = infoOf(it);
+  if (!i) return `<span class="muted">${t(it.kind === "expiry" ? "docNoDate" : "repeatNoDate")}</span>`;
+  const left = i.days < 0 ? t("docExpired", fmt(-i.days)) : i.days === 0 ? t("docToday") : t("docDays", fmt(i.days));
+  if (it.kind === "expiry") return `<span class="status ${i.cls}">${left}</span>`;
+  return `${t("nextOn")} <b>${fmtDate(i.due)}</b> · <span class="status ${i.cls}">${left}</span>`;
+}
+
+function renderTabs() {
+  const count = id => state.items.filter(it => it.tab === id && (infoOf(it) || {}).cls && infoOf(it).cls !== "ok").length;
+  document.getElementById("tabs").innerHTML = state.tabs.map(tb => {
+    const n = count(tb.id);
+    return `<button type="button" data-tab="${tb.id}" class="${tb.id === currentTab ? "active" : ""}">${esc(tabName(tb))}${n ? `<span class="badge">${n}</span>` : ""}</button>`;
+  }).join("") + `<button type="button" data-tab="__new" class="${currentTab === "__new" ? "active" : ""}">${t("addTab")}</button>`;
+}
+function renderAlerts() {
+  const list = state.items.map(it => ({ it, i: infoOf(it) })).filter(x => x.i && x.i.cls !== "ok" && tabById(x.it.tab))
+    .sort((a, b) => a.i.days - b.i.days);
+  document.getElementById("alerts").innerHTML = list.map(({ it, i }) => {
+    const text = it.kind === "expiry" ? t("docAlert", itemName(it), i.days < 0, fmtDate(i.due)) : t("repeatAlert", itemName(it), i.days < 0, fmtDate(i.due));
+    return `<div class="alert ${i.cls}" data-goto="${it.tab}"><span class="status ${i.cls}">⚠ ${esc(tabName(tabById(it.tab)))} · ${esc(text)}</span></div>`;
+  }).join("");
+}
+
+function itemHtml(it) {
+  const today = todayIso();
+  let fields, extra = "";
+  if (it.kind === "expiry") {
+    fields = `<label><span>${t("lblExpires")}</span><input type="date" data-field="date" value="${esc(it.date || "")}"></label>`;
+  } else {
+    fields = `<label><span>${t("lblLastVisit")}</span><input type="date" data-field="last" value="${esc(it.last || "")}"></label>
+      <label><span>${t("lblEvery")}</span><input class="narrow" type="number" min="1" max="120" data-field="every" value="${+it.every || 6}"></label>`;
+    const visits = it.visits || [];
+    extra = `<div class="actions">
+        <button class="primary" data-act="went" ${it.last === today ? "disabled" : ""}>${it.last === today ? t("wentDone") : t("wentToday")}</button>
+        ${visits.length ? `<button data-act="undoVisit">${t("undoVisit")}</button>` : ""}</div>
+      ${visits.length ? `<div class="muted" style="margin-top:6px">${t("prevVisits")} ${visits.slice(-6).reverse().map(v => fmtDate(new Date(v.date + "T00:00:00"))).join(lang === "ar" ? "، " : ", ")}</div>` : ""}`;
   }
-  document.getElementById("alerts").innerHTML = alerts.join("");
+  return `<div class="item" data-id="${esc(it.id)}">
+    <div class="item-head"><b>${esc(itemName(it))}</b><button class="link" data-act="del">${t("deleteItem")}</button></div>
+    <div class="row">${fields}</div>
+    <div style="margin-top:6px" data-status>${statusHtml(it)}</div>
+    ${extra}</div>`;
 }
-function downloadPapersIcs() {
-  const papers = state.papers || {};
-  const keys = DOCS.filter(k => papers[k]);
-  const msg = document.getElementById("papersMsg");
-  if (!keys.length) { msg.textContent = t("papersNoDates"); return; }
-  msg.textContent = "";
-  const events = keys.flatMap(k => {
-    const name = t("doc_" + k);
-    return icsEvent(`doc-${k}`, new Date(papers[k] + "T00:00:00"), t("icsDoc", name), t("icsDocDesc", name),
+
+function addFieldsHtml(kind, device) {
+  const date = lbl => `<label><span>${t(lbl)}</span><input type="date" data-add="date"></label>`;
+  if (kind === "repeat") return `<label><span>${t("lblName")}</span><input type="text" data-add="name"></label>
+    <label><span>${t("lblEvery")}</span><input class="narrow" type="number" min="1" max="120" value="6" data-add="every"></label>
+    ${date("lblLastVisit")}`;
+  if (kind === "device") return `<label><span>${t("lblDeviceType")}</span><select data-add="device">${DEVICE_TYPES.map(d =>
+      `<option value="${d}" ${d === device ? "selected" : ""}>${t("dev_" + d)}</option>`).join("")}</select></label>
+    ${device === "other" ? `<label><span>${t("lblDeviceOther")}</span><input type="text" data-add="deviceOther"></label>` : ""}
+    <label><span>${t("lblDeviceLabel")}</span><input type="text" data-add="label"></label>
+    <label><span>${t("lblCoverage")}</span><select data-add="coverage"><option value="warranty">${t("cov_warranty")}</option><option value="insurance">${t("cov_insurance")}</option></select></label>
+    ${date("lblExpires")}`;
+  return `<label><span>${t("lblName")}</span><input type="text" data-add="name"></label>${date("lblExpires")}`;
+}
+
+function tabSectionHtml(tabId, title, canEdit) {
+  const items = state.items.filter(it => it.tab === tabId);
+  const defKind = tabId === "home" ? "device" : "expiry";
+  return `<section class="card" data-tabsec="${esc(tabId)}">
+      <div class="tab-head"><h2>${esc(title)}</h2>
+        ${canEdit ? `<span><button class="link" data-act="renameTab">${t("renameTab")}</button><button class="link" data-act="deleteTab">${t("deleteTab")}</button></span>` : ""}</div>
+      ${items.length ? items.map(itemHtml).join("") : `<p class="muted">${t("tabEmpty")}</p>`}
+      <div class="actions"><button data-act="ics">${t("tabCal")}</button></div>
+      <p class="muted" data-msg="ics"></p>
+    </section>
+    <section class="card addform" data-tabsec="${esc(tabId)}">
+      <h2>${t("addHeading")}</h2>
+      <div class="row"><label><span>${t("lblKind")}</span><select data-add="kind">
+        ${["expiry", "repeat", "device"].map(k => `<option value="${k}" ${k === defKind ? "selected" : ""}>${t("kind_" + k)}</option>`).join("")}
+      </select></label></div>
+      <div class="row" data-addfields>${addFieldsHtml(defKind, DEVICE_TYPES[0])}</div>
+      <div class="actions"><button class="primary" data-act="add">${t("addItem")}</button></div>
+      <p class="muted" data-msg="add"></p>
+    </section>`;
+}
+
+function renderLists() {
+  if (currentTab !== "__new" && !tabById(currentTab)) currentTab = "car";
+  renderTabs(); renderAlerts();
+  document.getElementById("carPane").hidden = currentTab !== "car";
+  const pane = document.getElementById("listPane");
+  pane.hidden = currentTab === "car";
+  document.getElementById("carList").innerHTML = tabSectionHtml("car", t("carListTitle"), false);
+  if (currentTab === "__new") {
+    pane.innerHTML = `<section class="card"><h2>${t("hNewTab")}</h2><p class="muted">${t("newTabHint")}</p>
+      <div class="row"><label><span>${t("lblTabName")}</span><input type="text" id="newTabName" maxlength="40"></label>
+      <button class="primary" data-act="createTab">${t("createTab")}</button></div><p class="muted" data-msg="newtab"></p></section>`;
+  } else if (currentTab !== "car") {
+    const tb = tabById(currentTab);
+    pane.innerHTML = tabSectionHtml(tb.id, tabName(tb), true);
+  } else pane.innerHTML = "";
+}
+const saveLists = () => { store.set(state); renderLists(); };
+function goTab(id) { currentTab = id; localStorage.setItem("carTab", id); renderLists(); window.scrollTo({ top: 0 }); }
+
+function downloadTabIcs(tabId, msgEl) {
+  const items = state.items.filter(it => it.tab === tabId && dueOf(it));
+  if (!items.length) { msgEl.textContent = t("papersNoDates"); return; }
+  msgEl.textContent = "";
+  const events = items.flatMap(it => {
+    const name = itemName(it);
+    if (it.kind === "expiry") return icsEvent(`item-${it.id}`, dueOf(it), t("icsDoc", name), t("icsDocDesc", name),
       [["-P30D", t("icsDocAlarm", name, t("month1"))], ["-P7D", t("icsDocAlarm", name, t("week1"))]]);
+    return icsEvent(`item-${it.id}`, dueOf(it), name, t("icsRepeatDesc", name, monthsTxt(+it.every || 1)), [["-P7D", t("icsRepeatAlarm", name)]]);
   });
-  saveIcs(events, "car-documents.ics");
+  saveIcs(events, `reminders-${tabId}.ics`);
 }
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-tab],[data-goto],[data-act]");
+  if (!el) return;
+  if (el.dataset.tab) return goTab(el.dataset.tab);
+  if (el.dataset.goto) return goTab(el.dataset.goto);
+  const act = el.dataset.act;
+  const sec = el.closest("[data-tabsec]");
+  const tabId = sec && sec.dataset.tabsec;
+  const itemEl = el.closest(".item");
+  const it = itemEl && itemById(itemEl.dataset.id);
+  if (act === "went" && it) {
+    const today = todayIso();
+    it.visits = it.visits || [];
+    it.visits.push({ date: today, prev: it.last || "" });
+    it.last = today; saveLists();
+  } else if (act === "undoVisit" && it && it.visits && it.visits.length) {
+    it.last = it.visits.pop().prev; saveLists();
+  } else if (act === "del" && it) {
+    if (confirm(t("confirmDelete", itemName(it)))) { state.items = state.items.filter(x => x !== it); saveLists(); }
+  } else if (act === "ics" && tabId) {
+    downloadTabIcs(tabId, sec.querySelector('[data-msg="ics"]'));
+  } else if (act === "add" && tabId) {
+    const v = k => { const f = sec.querySelector(`[data-add="${k}"]`); return f ? f.value.trim() : ""; };
+    const kind = v("kind");
+    const msg = sec.querySelector('[data-msg="add"]');
+    let item;
+    if (kind === "device") {
+      if (v("device") === "other" && !v("deviceOther")) { msg.textContent = t("nameRequired"); return; }
+      item = { kind: "expiry", device: v("device"), deviceOther: v("deviceOther"), label: v("label"), coverage: v("coverage"), date: v("date") };
+    } else {
+      if (!v("name")) { msg.textContent = t("nameRequired"); return; }
+      item = kind === "repeat"
+        ? { kind: "repeat", name: v("name"), every: Math.min(120, Math.max(1, parseInt(v("every"), 10) || 6)), last: v("date"), visits: [] }
+        : { kind: "expiry", name: v("name"), date: v("date") };
+    }
+    state.items.push(Object.assign({ id: newId(), tab: tabId }, item)); saveLists();
+  } else if (act === "createTab") {
+    const name = (document.getElementById("newTabName").value || "").trim();
+    if (!name) { document.querySelector('[data-msg="newtab"]').textContent = t("tabNameRequired"); return; }
+    const id = "t" + newId();
+    state.tabs.push({ id, name }); store.set(state); goTab(id);
+  } else if (act === "renameTab" && tabId) {
+    const tb = tabById(tabId);
+    const name = (prompt(t("renamePrompt"), tabName(tb)) || "").trim();
+    if (name) { tb.name = name; saveLists(); }
+  } else if (act === "deleteTab" && tabId && tabId !== "car") {
+    const tb = tabById(tabId);
+    if (confirm(t("confirmDeleteTab", tabName(tb)))) {
+      state.tabs = state.tabs.filter(x => x !== tb);
+      state.items = state.items.filter(x => x.tab !== tabId);
+      store.set(state); goTab("car");
+    }
+  }
+});
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el.matches('select[data-add="kind"], select[data-add="device"]')) {
+    const sec = el.closest("[data-tabsec]");
+    const kind = sec.querySelector('[data-add="kind"]').value;
+    const dev = el.dataset.add === "device" ? el.value : DEVICE_TYPES[0];
+    sec.querySelector("[data-addfields]").innerHTML = addFieldsHtml(kind, dev);
+    return;
+  }
+  const itemEl = el.closest(".item");
+  if (!el.dataset.field || !itemEl) return;
+  const it = itemById(itemEl.dataset.id);
+  if (!it) return;
+  it[el.dataset.field] = el.dataset.field === "every" ? Math.min(120, Math.max(1, parseInt(el.value, 10) || 1)) : el.value;
+  store.set(state);
+  // Update only the status line, tab badges and alerts, so an open date picker is not closed.
+  itemEl.querySelector("[data-status]").innerHTML = statusHtml(it);
+  renderTabs(); renderAlerts();
+});
 
 function downloadIcs(nk, s) {
   const event = (uid, start, summary, desc, alarm, alarmText) => icsEvent(uid, start, summary, desc, [[alarm, alarmText]]);
@@ -746,16 +992,6 @@ document.querySelectorAll("[data-spec]").forEach(inp => {
   // Refresh the list when the user leaves the box (not while typing, so focus is never lost).
   inp.addEventListener("change", () => renderMech(nextServiceKm(), service(nextServiceKm())));
 });
-document.querySelectorAll("[data-doc]").forEach(inp => {
-  // Save on every change (date pickers fire "change" when a date is picked or cleared).
-  const save = () => {
-    state.papers = Object.assign({}, state.papers, { [inp.dataset.doc]: inp.value });
-    store.set(state); renderPapers();
-  };
-  inp.addEventListener("change", save);
-  inp.addEventListener("blur", save);
-});
-document.getElementById("papersIcs").onclick = downloadPapersIcs;
 document.getElementById("lang").onclick = () => {
   lang = lang === "ar" ? "en" : "ar";
   localStorage.setItem("carLang", lang);
